@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nature Fractions: The Garden</title>
+    
+    <!-- Tailwind CSS (Styling Framework) -->
+    <!-- Note: The console warning about "production" is normal for this setup and can be ignored. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Custom Fonts (Nunito for a soft, friendly look) -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind Config for Custom Colors -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Nunito', 'sans-serif'],
+                    },
+                    colors: {
+                        reggio: {
+                            cream: '#F7F5EB',
+                            stone: '#E5E0D8',
+                            wood: '#A68A64',
+                            leaf: '#8DA399',
+                            clay: '#D4A373',
+                            dark: '#4A4A4A',
+                            red: '#ECA9A9'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- CUSTOM STYLES (CSS) -->
+    <style>
+        /* Card Base Styles */
+        .fraction-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            perspective: 1000px;
+            user-select: none;
+        }
+
+        .fraction-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Animation: When player clicks correct card */
+        .card-correct {
+            animation: plant-grow 0.6s forwards;
+            pointer-events: none;
+            background-color: #8DA399 !important; /* reggio-leaf */
+            color: white !important;
+            border-color: #8DA399 !important;
+        }
+
+        @keyframes plant-grow {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        /* Animation: When player clicks wrong card */
+        .card-wrong {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            background-color: #ECA9A9 !important; /* reggio-red */
+            color: white !important;
+            border-color: #ECA9A9 !important;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        /* Custom Scrollbar for the grid */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #E5E0D8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #D4A373;
+        }
+        
+        /* Floating particles for visual flair */
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            animation: float-up 2s ease-out forwards;
+            font-size: 1.5rem;
+            opacity: 0;
+        }
+        
+        @keyframes float-up {
+            0% { transform: translateY(0) scale(0.5); opacity: 1; }
+            100% { transform: translateY(-50px) scale(1.2); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="bg-reggio-cream text-reggio-dark h-screen overflow-hidden select-none flex flex-col items-center justify-center font-sans">
+
+    <!-- GAME CONTAINER -->
+    <div id="game-container" class="relative w-full max-w-5xl h-full max-h-[90vh] p-4 flex flex-col">
+
+        <!-- HEADER: HUD (Heads Up Display) -->
+        <header class="flex flex-col sm:flex-row justify-between items-center bg-white/60 backdrop-blur-sm p-4 rounded-3xl shadow-sm border border-reggio-stone mb-4 gap-2">
+            <div class="flex items-center gap-6">
+                <div class="text-xl font-bold text-reggio-wood flex items-center gap-2">
+                    <span class="text-2xl">🌱</span>
+                    Level <span id="level-display">1</span>
+                </div>
+                <div class="text-xl font-bold text-reggio-leaf">Score: <span id="score-display">0</span></div>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <!-- Hearts Container -->
+                <div id="lives-container" class="flex gap-1 text-reggio-clay text-2xl" title="Lives remaining">
+                    <!-- Lives injected via JS -->
+                </div>
+                
+                <div class="h-6 w-px bg-reggio-stone mx-2 hidden sm:block"></div>
+                
+                <button onclick="resetGameProgress()" class="text-xs text-reggio-wood hover:text-red-500 underline transition-colors">
+                    Reset Progress
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN PLAY AREA -->
+        <main class="flex-grow flex flex-col items-center gap-6 relative min-h-0">
+            
+            <!-- THE RULE CARD (The "Question") -->
+            <div id="rule-area" class="w-full flex justify-center py-2 shrink-0">
+                <div class="bg-reggio-wood text-white px-10 py-6 rounded-3xl shadow-lg transform transition-all text-center border-b-8 border-black/10 relative overflow-hidden group">
+                    <!-- Decorative subtle circle -->
+                    <div class="absolute -top-10 -left-10 w-20 h-20 bg-white/10 rounded-full"></div>
+                    
+                    <p class="text-xs font-bold uppercase tracking-[0.2em] text-reggio-stone mb-2">Collect Cards</p>
+                    <div id="rule-text" class="text-3xl font-black drop-shadow-sm">
+                        <!-- Rule injected via JS (e.g., "Equivalent to 1/2") -->
+                        Loading...
+                    </div>
+                </div>
+            </div>
+
+            <!-- THE CARD GRID (The "Answers") -->
+            <div id="card-grid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-4 w-full content-start overflow-y-auto p-2 pb-12">
+                <!-- Cards injected via JS -->
+            </div>
+
+        </main>
+    </div>
+
+    <!-- === OVERLAYS / MODALS === -->
+
+    <!-- START SCREEN OVERLAY -->
+    <div id="start-screen" class="fixed inset-0 bg-reggio-cream/95 z-50 flex flex-col items-center justify-center p-8 text-center backdrop-blur-sm">
+        <div class="bg-white p-10 rounded-3xl shadow-xl max-w-lg w-full border-b-8 border-reggio-stone">
+            <h1 class="text-5xl font-black text-reggio-wood mb-2">Fraction Garden</h1>
+            <div class="text-4xl mb-6">🌿 🌻 🍄</div>
+            <p class="text-lg text-reggio-dark mb-8 leading-relaxed">
+                Welcome, Gardener! <br>
+                Find the fractions that match the rule to grow your garden.
+            </p>
+            
+            <button id="start-btn" class="w-full bg-reggio-leaf hover:bg-emerald-600 text-white text-2xl font-bold py-4 px-12 rounded-2xl shadow-lg transform hover:scale-[1.02] active:scale-95 transition-all mb-6">
+                Start Gardening
+            </button>
+            
+            <p id="high-score-display" class="text-reggio-wood font-bold opacity-70">High Score: 0</p>
+        </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div id="game-over-screen" class="hidden fixed inset-0 bg-red-50/95 z-50 flex flex-col items-center justify-center p-8 text-center backdrop-blur-sm">
+        <div class="bg-white p-10 rounded-3xl shadow-xl max-w-lg w-full border-b-8 border-reggio-red">
+            <h2 class="text-4xl font-bold text-reggio-red mb-4">Garden Needs Rest</h2>
+            <p class="text-xl text-reggio-dark mb-6">Don't worry, mistakes help us grow!</p>
+            <div class="bg-reggio-cream rounded-xl p-6 mb-8">
+                <p class="text-sm uppercase tracking-widest text-reggio-wood mb-1">Final Harvest</p>
+                <p class="text-5xl font-black text-reggio-dark"><span id="final-score">0</span></p>
+            </div>
+            <button onclick="restartGame()" class="bg-reggio-wood text-white text-xl font-bold py-3 px-8 rounded-full shadow-md hover:scale-105 transition-all">
+                Try Again ↺
+            </button>
+        </div>
+    </div>
+
+    <!-- LEVEL COMPLETE OVERLAY -->
+    <div id="level-screen" class="hidden fixed inset-0 bg-reggio-leaf/90 z-40 flex flex-col items-center justify-center pointer-events-none transition-opacity duration-500">
+        <h2 class="text-6xl font-bold text-white drop-shadow-md mb-4">Beautiful!</h2>
+        <div class="text-6xl animate-bounce">🦋</div>
+        <p class="text-white text-2xl mt-4 font-bold">Moving to next plot...</p>
+    </div>
+
+    <!-- GAME LOGIC (JAVASCRIPT) -->
+    <script>
+        /* =========================================
+           TEACHER CONFIGURATION ZONE
+           Edit these values to change game difficulty.
+           The app will automatically adjust!
+           ========================================= */
+        const CONFIG = {
+            startLives: 3,           // Number of hearts the student starts with
+            pointsPerCorrect: 10,    // Points gained for a correct click
+            penaltyPerWrong: 2,      // Points lost for a wrong click
+            cardsOnScreen: 12,       // Total number of cards to display per round
+            requiredMatches: 4,      // How many matching cards are hidden in the grid?
+            
+            // Difficulty Settings:
+            // 'maxDenom': The highest bottom number (denominator) allowed.
+            // 'types': 'eq' (Equal), 'gt' (Greater Than), 'lt' (Less Than)
+            levels: [
+                { maxDenom: 4,  types: ['eq'] },                 // Lvl 1: Halves, Thirds, Fourths (Equivalent only)
+                { maxDenom: 8,  types: ['eq'] },                 // Lvl 2: Up to Eights
+                { maxDenom: 10, types: ['eq', 'gt'] },           // Lvl 3: Up to Tenths, Equivalent + Greater Than
+                { maxDenom: 12, types: ['eq', 'lt', 'gt'] },     // Lvl 4: Up to Twelfths, All rules
+                { maxDenom: 16, types: ['eq', 'lt', 'gt'] }      // Lvl 5+: Challenge
+            ]
+        };
+
+        /* =========================================
+           GAME LOGIC START
+           ========================================= */
+
+        let state = {
+            score: 0,
+            level: 1,
+            lives: CONFIG.startLives,
+            currentRule: null, 
+            matchesFound: 0,
+            isPlaying: false
+        };
+
+        // --- Math Helpers ---
+
+        // Calculate Greatest Common Divisor to simplify fractions
+        const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+
+        // Create a fraction object {n, d}
+        const makeFraction = (n, d) => ({ n, d, val: n / d });
+
+        // Generate a random fraction
+        function getRandomFraction(maxDenom) {
+            // Ensure denominator is at least 2
+            let d = Math.floor(Math.random() * (maxDenom - 1)) + 2; 
+            // Ensure numerator is at least 1 and strictly less than denominator (proper fraction)
+            let n = Math.floor(Math.random() * (d - 1)) + 1;        
+            return makeFraction(n, d);
+        }
+
+        // Check if fraction meets the rule
+        function checkRule(fraction, rule) {
+            const fVal = fraction.val;
+            const rVal = rule.target.val;
+            const tolerance = 0.0001; // Handle floating point math
+
+            if (rule.type === 'eq') return Math.abs(fVal - rVal) < tolerance;
+            if (rule.type === 'gt') return fVal > rVal;
+            if (rule.type === 'lt') return fVal < rVal;
+            return false;
+        }
+
+        // Helper to simplify fraction for display (optional, currently showing raw)
+        // If you want "2/4" to show as "1/2", you would use this.
+        // Currently, we show unsimplified to help them learn equivalence.
+        function simplify(n, d) {
+            const common = gcd(n, d);
+            return { n: n/common, d: d/common };
+        }
+
+        // --- Game Loop Functions ---
+
+        function initGame() {
+            loadProgress();
+            document.getElementById('start-btn').addEventListener('click', startGame);
+            updateUI();
+        }
+
+        function startGame() {
+            // Reset state if starting fresh (unless loading from level)
+            if(state.lives <= 0) {
+                state.score = 0;
+                state.level = 1;
+                state.lives = CONFIG.startLives;
+            }
+            
+            state.isPlaying = true;
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+            startLevel();
+        }
+
+        function startLevel() {
+            state.matchesFound = 0;
+            
+            // 1. Determine Difficulty
+            // If level exceeds config, use the hardest level available
+            const diffIndex = Math.min(state.level - 1, CONFIG.levels.length - 1);
+            const difficulty = CONFIG.levels[diffIndex];
+
+            // 2. Pick a Rule Type (eq, gt, lt)
+            const ruleType = difficulty.types[Math.floor(Math.random() * difficulty.types.length)];
+            
+            // 3. Pick a Target Fraction
+            // We stick to simpler fractions (max denom 6) for the target so the rule is readable
+            // e.g. "Greater than 1/3" is easier to visualize than "Greater than 7/11"
+            const targetBase = getRandomFraction(Math.min(difficulty.maxDenom, 6)); 
+            state.currentRule = { type: ruleType, target: targetBase };
+
+            // 4. Generate Cards
+            const cards = [];
+            
+            // 4a. Generate Winning Cards
+            let safeGuard = 0;
+            while(cards.length < CONFIG.requiredMatches && safeGuard < 200) {
+                let f = getRandomFraction(difficulty.maxDenom);
+                
+                // For 'Equivalent' questions, we want to ensure we don't just show the exact same numbers
+                // e.g. if target is 1/2, we want 2/4, 3/6, not just 1/2 again.
+                // But for random generation, basic equality check is fine.
+                
+                if(checkRule(f, state.currentRule)) {
+                    // Avoid exact duplicates in the grid if possible, but for math practice duplicates are okay
+                    cards.push({ ...f, isMatch: true, id: Math.random() });
+                }
+                safeGuard++;
+            }
+
+            // 4b. Generate Distractors (Wrong answers)
+            safeGuard = 0;
+            while(cards.length < CONFIG.cardsOnScreen && safeGuard < 500) {
+                let f = getRandomFraction(difficulty.maxDenom);
+                if(!checkRule(f, state.currentRule)) {
+                    cards.push({ ...f, isMatch: false, id: Math.random() });
+                }
+                safeGuard++;
+            }
+
+            // Fallback if random generation failed (rare)
+            while(cards.length < CONFIG.cardsOnScreen) {
+                 cards.push({ n:1, d:2, val:0.5, isMatch: checkRule({val:0.5}, state.currentRule), id: Math.random() });
+            }
+
+            // 5. Shuffle Cards
+            cards.sort(() => Math.random() - 0.5);
+
+            renderBoard(cards);
+            renderRule();
+            updateUI();
+        }
+
+        // --- Rendering ---
+
+        function renderRule() {
+            const r = state.currentRule;
+            let text = "";
+            const fracHTML = `<span class="inline-block px-3 py-1 bg-white/20 rounded-lg mx-1">${r.target.n}/${r.target.d}</span>`;
+            
+            if (r.type === 'eq') text = `Equivalent to ${fracHTML}`;
+            if (r.type === 'gt') text = `Greater than ${fracHTML}`;
+            if (r.type === 'lt') text = `Less than ${fracHTML}`;
+            
+            document.getElementById('rule-text').innerHTML = text;
+        }
+
+        function renderBoard(cards) {
+            const grid = document.getElementById('card-grid');
+            grid.innerHTML = ''; // Clear existing
+
+            cards.forEach((card, index) => {
+                const el = document.createElement('div');
+                // Visual styling for the card
+                el.className = `fraction-card bg-white border-b-4 border-reggio-stone rounded-2xl flex items-center justify-center h-28 sm:h-32 shadow-sm text-3xl font-bold text-reggio-dark relative overflow-hidden`;
+                
+                // The fraction text
+                el.innerHTML = `<span class="z-10">${card.n}/${card.d}</span>`;
+                
+                // Add a decorative circle behind
+                el.innerHTML += `<div class="absolute -bottom-4 -right-4 w-16 h-16 bg-reggio-stone/20 rounded-full z-0"></div>`;
+
+                el.onclick = (e) => handleCardClick(el, card, e);
+                grid.appendChild(el);
+            });
+        }
+
+        function spawnParticle(x, y, char) {
+            const p = document.createElement('div');
+            p.innerText = char;
+            p.className = 'particle text-reggio-leaf font-bold';
+            p.style.left = x + 'px';
+            p.style.top = y + 'px';
+            document.body.appendChild(p);
+            setTimeout(() => p.remove(), 2000);
+        }
+
+        // --- Interaction ---
+
+        function handleCardClick(element, card, event) {
+            // Prevent clicking if already animated
+            if (element.classList.contains('card-correct') || element.classList.contains('card-wrong')) return;
+
+            if (card.isMatch) {
+                // Correct!
+                element.classList.add('card-correct');
+                element.innerHTML = '<span class="text-4xl">🌱</span>'; // Replace text with plant
+                
+                spawnParticle(event.clientX, event.clientY, '+10');
+                
+                state.score += CONFIG.pointsPerCorrect;
+                state.matchesFound++;
+                
+                // Check for Level Completion
+                if (state.matchesFound >= CONFIG.requiredMatches) {
+                    handleLevelComplete();
+                }
+            } else {
+                // Wrong!
+                element.classList.add('card-wrong');
+                state.score = Math.max(0, state.score - CONFIG.penaltyPerWrong);
+                state.lives--;
+                
+                if (state.lives <= 0) {
+                    handleGameOver();
+                }
+            }
+            updateUI();
+        }
+
+        function handleLevelComplete() {
+            const overlay = document.getElementById('level-screen');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            
+            // Wait 2 seconds then next level
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+                state.level++;
+                saveProgress();
+                startLevel();
+            }, 2000);
+        }
+
+        function handleGameOver() {
+            document.getElementById('game-over-screen').classList.remove('hidden');
+            document.getElementById('final-score').innerText = state.score;
+            saveProgress(); 
+        }
+
+        function restartGame() {
+            state.lives = CONFIG.startLives;
+            state.score = 0;
+            state.level = 1;
+            startGame();
+        }
+
+        // --- UI Updates & Storage ---
+
+        function updateUI() {
+            document.getElementById('score-display').innerText = state.score;
+            document.getElementById('level-display').innerText = state.level;
+            
+            // Render Lives (Hearts)
+            const container = document.getElementById('lives-container');
+            container.innerHTML = '';
+            for(let i=0; i<state.lives; i++) {
+                container.innerHTML += '❤'; 
+            }
+        }
+
+        function saveProgress() {
+            const data = {
+                level: state.level,
+                score: state.score,
+                lives: state.lives,
+                highScore: Math.max(state.score, parseInt(localStorage.getItem('fractionGardenHigh') || 0))
+            };
+            localStorage.setItem('fractionGardenSave', JSON.stringify(data));
+            localStorage.setItem('fractionGardenHigh', data.highScore);
+        }
+
+        function loadProgress() {
+            const savedString = localStorage.getItem('fractionGardenSave');
+            const high = localStorage.getItem('fractionGardenHigh') || 0;
+            
+            document.getElementById('high-score-display').innerText = `High Score: ${high}`;
+            
+            if(savedString) {
+                const saved = JSON.parse(savedString);
+                // Only load if they had lives remaining
+                if(saved.lives > 0) {
+                    state.level = saved.level;
+                    state.score = saved.score;
+                    state.lives = saved.lives;
+                }
+            }
+        }
+
+        function resetGameProgress() {
+            if(confirm("Are you sure you want to erase all progress and start from Level 1?")) {
+                localStorage.removeItem('fractionGardenSave');
+                // We keep High Score intentionally, but remove current save
+                location.reload();
+            }
+        }
+
+        // Start everything
+        initGame();
+    </script>
+</body>
+</html>
